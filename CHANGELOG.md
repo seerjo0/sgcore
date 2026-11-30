@@ -11,6 +11,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), versionado
 - API headless (`/api/v1/posts`, `/api/v1/pages`).
 - Multi-idioma de conteúdo por registro.
 
+## [1.10.0] — 2026-11-30
+
+Versão menor: **arrastar e soltar na Mídia** — envie imagens e vídeos para `/admin/midia` arrastando os arquivos do computador e soltando na página (ou em qualquer lugar dela); o envio começa automaticamente, sem precisar apertar botões. Sem migration nova e sem nova dependência.
+
+### Adicionado
+- **Drag & drop na biblioteca de mídia**: zona de soltura em `Mídia`, envio automático multi-arquivo reaproveitando `POST admin.midia.store`, feedback de progresso/sucesso/erro (`media.dropzone_*`, pt-BR + en-US); o botão "Enviar" continua disponível. Validação e limites inalterados (`ValidMediaUpload`, imagens JPG/PNG/WebP/GIF, vídeos MP4/WebM/MOV/OGV).
+
 ## [1.9.0] — 2026-11-25
 
 Versão menor: **ordem de exibição manual das galerias** — setas ↑/↓ na tela de Galerias definem qual aparece primeiro nos temas, nos seletores e nos módulos.
