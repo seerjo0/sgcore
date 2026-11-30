@@ -200,6 +200,24 @@ class MediaUploadTest extends TestCase
             ->assertJsonPath('data.0.url', '/media/'.$medium->path);
     }
 
+    public function test_media_page_renders_drag_and_drop_upload(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $response = $this->actingAs($admin)->get(route('admin.midia.index'));
+
+        $response->assertOk()
+            ->assertSee('media-dropzone')
+            ->assertSee('media-dropzone-status')
+            ->assertSee('media-upload-form')
+            ->assertSee(route('admin.midia.store'))
+            ->assertSee('name="_token"', false)
+            ->assertSee(__('media.dropzone_title'))
+            ->assertSee(__('media.dropzone_aria'))
+            ->assertSee(__('media.uploaded'))
+            ->assertSee('files[]', false);
+    }
+
     public function test_store_returns_json_when_the_request_expects_it(): void
     {
         $admin = User::factory()->admin()->create();
