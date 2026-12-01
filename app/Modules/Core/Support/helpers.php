@@ -2,6 +2,7 @@
 
 use App\Modules\Core\Services\AdminPreferences;
 use App\Modules\Core\Services\Module;
+use App\Modules\Core\Services\ModuleDiscovery;
 use App\Modules\Core\Services\ModuleState;
 
 if (! function_exists('admin_path')) {
@@ -78,5 +79,22 @@ if (! function_exists('module_routes_files')) {
         sort($files);
 
         return $files;
+    }
+}
+
+if (! function_exists('module_setting')) {
+    /**
+     * Effective setting value of a module: stored value, else schema default,
+     * else $default. Unknown module or key returns $default.
+     */
+    function module_setting(string $module, string $key, mixed $default = null): mixed
+    {
+        try {
+            $found = app(ModuleDiscovery::class)->find($module);
+
+            return $found?->setting($key, $default) ?? $default;
+        } catch (Throwable) {
+            return $default;
+        }
     }
 }

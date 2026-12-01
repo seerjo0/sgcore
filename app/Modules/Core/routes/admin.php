@@ -12,6 +12,8 @@ Route::middleware('can:manage-modules')->group(function (): void {
     Route::prefix('modulos')->name('admin.modulos.')->group(function (): void {
         Route::get('/', [ModuleController::class, 'index'])->name('index');
         Route::post('/', [ModuleController::class, 'store'])->name('store');
+        Route::get('/{slug}/configuracoes', [ModuleController::class, 'editSettings'])->name('configuracoes.edit');
+        Route::post('/{slug}/configuracoes', [ModuleController::class, 'updateSettings'])->name('configuracoes.update');
         Route::post('/{slug}/ativar', [ModuleController::class, 'activate'])->name('ativar');
         Route::post('/{slug}/desativar', [ModuleController::class, 'deactivate'])->name('desativar');
         Route::delete('/{slug}', [ModuleController::class, 'destroy'])->name('destroy');

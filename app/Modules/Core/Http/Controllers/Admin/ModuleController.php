@@ -7,10 +7,12 @@ use App\Modules\Core\Services\ModuleDiscovery;
 use App\Modules\Core\Services\ModuleImporter;
 use App\Modules\Core\Services\ModuleImportException;
 use App\Modules\Core\Services\ModuleState;
+use App\Modules\Core\Services\Settings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\File;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ModuleController extends Controller
@@ -19,6 +21,7 @@ class ModuleController extends Controller
         private ModuleDiscovery $discovery,
         private ModuleState $state,
         private ModuleImporter $importer,
+        private Settings $settings,
     ) {}
 
     /**
@@ -96,6 +99,104 @@ class ModuleController extends Controller
         foreach (glob($compiled.'/*.php') ?: [] as $file) {
             @unlink($file);
         }
+    }
+
+    /**
+     * GET /admin/modulos/{slug}/configuracoes — per-module settings screen.
+     */
+    public function editSettings(string $slug): View
+    {
+        $module = $this->configurableModule($slug);
+
+        $fields = $module->settings();
+        $values = [];
+
+        foreach ($fields as $field) {
+            $values[$field['key']] = $module->setting($field['key']);
+        }
+
+        return view('core::admin.modules.settings', [
+            'module' => $module,
+            'fields' => $fields,
+            'values' => $values,
+        ]);
+    }
+
+    /**
+     * POST /admin/modulos/{slug}/configuracoes — persist per-module settings.
+     */
+    public function updateSettings(Request $request, string $slug): RedirectResponse
+    {
+        $module = $this->configurableModule($slug);
+        $fields = $module->settings();
+
+        $rules = ['settings' => ['sometimes', 'array']];
+
+        foreach ($fields as $field) {
+            $rules['settings.'.$field['key']] = $this->fieldRules($field);
+        }
+
+        $request->validate($rules);
+
+        $input = (array) $request->input('settings', []);
+
+        foreach ($fields as $field) {
+            $key = $field['key'];
+            $value = $input[$key] ?? null;
+
+            if ($field['type'] === 'checkbox') {
+                $stored = is_scalar($value) && in_array((string) $value, ['1', 'true', 'on'], true) ? '1' : '0';
+            } elseif (is_string($value)) {
+                $stored = trim($value);
+                $stored = $stored === '' ? null : $stored;
+            } else {
+                $stored = $value;
+            }
+
+            $this->settings->set($module->settingKey($key), $stored, 'module.'.$module->slug);
+        }
+
+        return back()->with('success', __('modules.settings_saved'));
+    }
+
+    /**
+     * @param  array{key: string, label: string, type: string, required: bool, default: mixed, placeholder: ?string, help: ?string, options: list<array{value: string, label: string}>}  $field
+     * @return list<mixed>
+     */
+    private function fieldRules(array $field): array
+    {
+        $required = $field['required'];
+        $type = $field['type'];
+
+        if ($type === 'checkbox') {
+            return [$required ? 'accepted' : 'nullable', 'boolean'];
+        }
+
+        $rules = [$required ? 'required' : 'nullable'];
+
+        match ($type) {
+            'number' => $rules[] = 'numeric',
+            'email' => $rules[] = 'email',
+            'url' => $rules[] = 'url',
+            'select' => $rules[] = Rule::in(array_map(fn (array $option): string => $option['value'], $field['options'])),
+            default => $rules[] = 'string',
+        };
+
+        return $rules;
+    }
+
+    /**
+     * Resolve a valid module that declares at least one setting, or 404.
+     */
+    private function configurableModule(string $slug): Module
+    {
+        $module = $this->discovery->find($slug);
+
+        if ($module === null || ! $module->valid || ! $module->hasSettings()) {
+            abort(404);
+        }
+
+        return $module;
     }
 
     /**

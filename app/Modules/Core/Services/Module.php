@@ -15,6 +15,15 @@ class Module
     public const UPLOADED = 'uploaded';
 
     /**
+     * Supported settings field types in module.json ("settings"). Kept small
+     * and standard; a module wanting a bespoke screen can register its own
+     * admin route instead.
+     *
+     * @var list<string>
+     */
+    public const SETTING_TYPES = ['text', 'textarea', 'number', 'email', 'url', 'tel', 'checkbox', 'select'];
+
+    /**
      * @param  array<string, mixed>  $manifest
      * @param  list<string>  $requires
      */
@@ -78,5 +87,107 @@ class Module
     public function isBundled(): bool
     {
         return $this->source === self::BUNDLED;
+    }
+
+    /**
+     * Declared, normalized settings fields from module.json ("settings").
+     *
+     * @return list<array{key: string, label: string, type: string, required: bool, default: mixed, placeholder: ?string, help: ?string, options: list<array{value: string, label: string}>}>
+     */
+    public function settings(): array
+    {
+        $raw = $this->manifest['settings'] ?? [];
+
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        $fields = [];
+
+        foreach ($raw as $field) {
+            if (! is_array($field)) {
+                continue;
+            }
+
+            $key = $field['key'] ?? null;
+
+            if (! is_string($key) || $key === '') {
+                continue;
+            }
+
+            $type = is_string($field['type'] ?? null) && in_array($field['type'], self::SETTING_TYPES, true)
+                ? $field['type']
+                : 'text';
+
+            $options = [];
+
+            if ($type === 'select' && is_array($field['options'] ?? null)) {
+                foreach ($field['options'] as $option) {
+                    if (is_string($option)) {
+                        $options[] = ['value' => $option, 'label' => $option];
+                    } elseif (is_array($option) && array_key_exists('value', $option)) {
+                        $options[] = [
+                            'value' => (string) $option['value'],
+                            'label' => (string) ($option['label'] ?? $option['value']),
+                        ];
+                    }
+                }
+            }
+
+            $label = is_string($field['label'] ?? null) && trim($field['label']) !== ''
+                ? $field['label']
+                : $key;
+
+            $fields[] = [
+                'key' => $key,
+                'label' => $label,
+                'type' => $type,
+                'required' => (bool) ($field['required'] ?? false),
+                'default' => $field['default'] ?? null,
+                'placeholder' => is_string($field['placeholder'] ?? null) ? $field['placeholder'] : null,
+                'help' => is_string($field['help'] ?? null) ? $field['help'] : null,
+                'options' => $options,
+            ];
+        }
+
+        return $fields;
+    }
+
+    /**
+     * Whether the module declares at least one configurable setting.
+     */
+    public function hasSettings(): bool
+    {
+        return $this->settings() !== [];
+    }
+
+    /**
+     * Effective value of a module setting: stored value, else schema default,
+     * else $default. Never throws (e.g. before the settings table exists).
+     */
+    public function setting(string $key, mixed $default = null): mixed
+    {
+        $fieldDefault = $default;
+
+        foreach ($this->settings() as $field) {
+            if ($field['key'] === $key) {
+                $fieldDefault = $default ?? $field['default'];
+                break;
+            }
+        }
+
+        try {
+            return app(Settings::class)->get($this->settingKey($key), $fieldDefault);
+        } catch (\Throwable) {
+            return $fieldDefault;
+        }
+    }
+
+    /**
+     * Namespaced settings key for this module.
+     */
+    public function settingKey(string $key): string
+    {
+        return 'module.'.$this->slug.'.'.$key;
     }
 }
