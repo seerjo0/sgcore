@@ -87,6 +87,12 @@ class ModuleManifest
             }
         }
 
+        foreach (['settings_route', 'settings_url'] as $field) {
+            if (isset($manifest[$field]) && ! is_string($manifest[$field])) {
+                return 'O campo "'.$field.'" deve ser uma string.';
+            }
+        }
+
         $settingsError = $this->validateSettings($manifest['settings'] ?? null);
 
         if ($settingsError !== null) {

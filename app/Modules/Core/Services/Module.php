@@ -162,6 +162,50 @@ class Module
     }
 
     /**
+     * Whether the module exposes a configuration screen at all: either a
+     * CMS-generated one (schema "settings") or a custom module route/URL
+     * ("settings_route" / "settings_url").
+     */
+    public function supportsSettings(): bool
+    {
+        return $this->settingsUrl() !== null;
+    }
+
+    /**
+     * Where the configuration button should point. A module can provide a
+     * custom screen ("settings_url" or named "settings_route"); otherwise, if
+     * it declares a "settings" schema, the CMS-generated screen is used.
+     */
+    public function settingsUrl(): ?string
+    {
+        $url = $this->manifest['settings_url'] ?? null;
+
+        if (is_string($url) && trim($url) !== '') {
+            return trim($url);
+        }
+
+        $routeName = $this->manifest['settings_route'] ?? null;
+
+        if (is_string($routeName) && trim($routeName) !== '') {
+            try {
+                return route(trim($routeName));
+            } catch (\Throwable) {
+                // fall through to the CMS-generated screen if a schema exists
+            }
+        }
+
+        if ($this->hasSettings()) {
+            try {
+                return route('admin.modulos.configuracoes.edit', $this->slug);
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Effective value of a module setting: stored value, else schema default,
      * else $default. Never throws (e.g. before the settings table exists).
      */

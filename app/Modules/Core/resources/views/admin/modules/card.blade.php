@@ -19,8 +19,8 @@
         </div>
         <div class="flex flex-col items-end gap-1">
             <div class="flex items-center gap-2">
-                @if ($module->valid && $module->hasSettings())
-                    <a href="{{ route('admin.modulos.configuracoes.edit', $module->slug) }}"
+                @if ($module->valid && $module->supportsSettings())
+                    <a href="{{ $module->settingsUrl() }}"
                        title="{{ __('modules.configure') }}" aria-label="{{ __('modules.configure') }}"
                        class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:border-primary-400 hover:text-primary-600">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">

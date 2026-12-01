@@ -8,6 +8,7 @@ use App\Modules\Core\Services\ModuleManifest;
 use App\Modules\Core\Services\ModuleState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -262,5 +263,80 @@ class ModuleSettingsTest extends TestCase
         $this->assertNotNull($manifest->validate(['name' => 'X', 'settings' => [['key' => 'a', 'type' => 'desconhecido']]]));
         $this->assertNotNull($manifest->validate(['name' => 'X', 'settings' => [['key' => 'a'], ['key' => 'a']]]));
         $this->assertNotNull($manifest->validate(['name' => 'X', 'settings' => [['key' => 'a', 'type' => 'select']]]));
+    }
+
+    public function test_module_can_point_settings_button_to_its_own_screen(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        Route::get('/meu-config', fn () => 'ok')->name('meu_modulo.configuracoes.edit');
+        app('router')->getRoutes()->refreshNameLookups();
+
+        // módulo com tela própria (settings_route), SEM schema "settings"
+        $modulePath = $this->storagePath.'/meu_modulo';
+        File::ensureDirectoryExists($modulePath.'/Providers');
+        File::put($modulePath.'/module.json', json_encode([
+            'name' => 'Meu Módulo',
+            'version' => '1.0.0',
+            'requires' => [],
+            'settings_route' => 'meu_modulo.configuracoes.edit',
+        ], JSON_UNESCAPED_SLASHES));
+        File::put($modulePath.'/Providers/MeuModuloServiceProvider.php', '<?php');
+        app(ModuleState::class)->rememberInstall('meu_modulo', '1.0.0');
+
+        $module = app(ModuleDiscovery::class)->find('meu_modulo');
+
+        $this->assertNotNull($module);
+        $this->assertTrue($module->valid);
+        $this->assertFalse($module->hasSettings());
+        $this->assertTrue($module->supportsSettings());
+        $this->assertSame(route('meu_modulo.configuracoes.edit'), $module->settingsUrl());
+
+        // engrenagem aponta para a tela própria do módulo
+        $this->actingAs($admin)
+            ->get(route('admin.modulos.index'))
+            ->assertOk()
+            ->assertSee(route('meu_modulo.configuracoes.edit'))
+            ->assertDontSee('/admin/modulos/meu_modulo/configuracoes');
+
+        // sem schema, a rota gerada pelo CMS não é usada
+        $this->actingAs($admin)
+            ->get(route('admin.modulos.configuracoes.edit', 'meu_modulo'))
+            ->assertNotFound();
+    }
+
+    public function test_module_can_point_settings_button_to_a_custom_url(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $modulePath = $this->storagePath.'/meu_modulo';
+        File::ensureDirectoryExists($modulePath.'/Providers');
+        File::put($modulePath.'/module.json', json_encode([
+            'name' => 'Meu Módulo',
+            'version' => '1.0.0',
+            'settings_url' => '/admin/meu-modulo/ajustes',
+        ], JSON_UNESCAPED_SLASHES));
+        File::put($modulePath.'/Providers/MeuModuloServiceProvider.php', '<?php');
+        app(ModuleState::class)->rememberInstall('meu_modulo', '1.0.0');
+
+        $module = app(ModuleDiscovery::class)->find('meu_modulo');
+
+        $this->assertNotNull($module);
+        $this->assertTrue($module->supportsSettings());
+        $this->assertSame('/admin/meu-modulo/ajustes', $module->settingsUrl());
+
+        $this->actingAs($admin)
+            ->get(route('admin.modulos.index'))
+            ->assertOk()
+            ->assertSee('/admin/meu-modulo/ajustes');
+    }
+
+    public function test_settings_route_and_settings_url_must_be_strings(): void
+    {
+        $manifest = new ModuleManifest;
+
+        $this->assertNotNull($manifest->validate(['name' => 'X', 'settings_route' => ['nope']]));
+        $this->assertNotNull($manifest->validate(['name' => 'X', 'settings_url' => 123]));
+        $this->assertNull($manifest->validate(['name' => 'X', 'settings_route' => 'a.b', 'settings_url' => '/x']));
     }
 }
