@@ -11,7 +11,18 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), versionado
 - API headless (`/api/v1/posts`, `/api/v1/pages`).
 - Multi-idioma de conteúdo por registro.
 
-## [1.10.0] — 2026-11-30
+## [1.11.0] - 2026-12-01
+
+Versão menor: **tela de configuração por módulo** — um módulo que declara `"settings"` no `module.json` passa a ter um **ícone de configuração (engrenagem)** na página de Módulos e uma tela gerada para ajustar seus campos (ex.: número do WhatsApp, mensagem de início de chat). Sem migration nova e sem nova dependência.
+
+### Adicionado
+- **`module.json` → `settings`** (opcional): lista de campos `{key, label, type, required, default, placeholder, help, options}`; tipos `text`, `textarea`, `number`, `email`, `url`, `tel`, `checkbox`, `select`. Manifesto com schema inválido fica inválido. Sem `settings`, nada muda.
+- **Rotas** (`can:manage-modules`): `GET/POST admin.modulos/{slug}/configuracoes` (`admin.modulos.configuracoes.edit/update`); tela `core::admin.modules.settings`; validação por campo; persistência na tabela `settings` namespace `module.{slug}.{key}`.
+- **Contrato de leitura**: `Module::hasSettings()`, `Module::settings()`, `Module::setting($key,$default)` e helper global `module_setting($slug,$key,$default)`.
+- **UI**: engrenagem no `core::admin.modules.card` só para módulo válido com configurações; i18n `modules.*` pt-BR + en-US.
+- **Testes**: `ModuleSettingsTest` (12).
+
+## [1.10.0] - 2026-11-30
 
 Versão menor: **arrastar e soltar na Mídia** — envie imagens e vídeos para `/admin/midia` arrastando os arquivos do computador e soltando na página (ou em qualquer lugar dela); o envio começa automaticamente, sem precisar apertar botões. Sem migration nova e sem nova dependência.
 
