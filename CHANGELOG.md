@@ -11,6 +11,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), versionado
 - API headless (`/api/v1/posts`, `/api/v1/pages`).
 - Multi-idioma de conteúdo por registro.
 
+## [1.12.0] - 2026-12-01
+
+Versão menor: **botão de configuração de módulo aponta para tela própria** — além da tela gerada pelo CMS (`settings` no `module.json`), um módulo com tela própria pode declarar `"settings_route"` (rota nomeada) ou `"settings_url"`, e o ícone de engrenagem em `/admin/modulos` leva para ela. Sem migration nova e sem nova dependência.
+
+### Adicionado
+- `Module::supportsSettings()`, `Module::settingsUrl()`; engrenagem usa `$module->valid && $module->supportsSettings()`; `settingsUrl` resolve URL explícita → rota nomeada (`route()`, tolerante a rota inexistente) → tela `admin.modulos.configuracoes.edit`.
+- `ModuleManifest::validate`: `settings_route`/`settings_url` devem ser string.
+- **Testes**: `ModuleSettingsTest` +3 (`settings_route`, `settings_url`, tipos inválidos).
+
 ## [1.11.0] - 2026-12-01
 
 Versão menor: **tela de configuração por módulo** — um módulo que declara `"settings"` no `module.json` passa a ter um **ícone de configuração (engrenagem)** na página de Módulos e uma tela gerada para ajustar seus campos (ex.: número do WhatsApp, mensagem de início de chat). Sem migration nova e sem nova dependência.
